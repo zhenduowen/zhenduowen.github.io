@@ -6,6 +6,7 @@ author: Zhenduo
 categories: [General, ]
 tags: [General]
 published: true
+compress_html: false # Preserve indentation in Chirpy's highlighted code blocks.
 ---
 
 
@@ -197,6 +198,109 @@ The function receives the three assumed proofs. It first constructs `hPQ hP : Q`
 
 Tactics let us construct such a term through manageable local goals. Lean's kernel checks the completed term against the theorem's type. The guarantee concerns the precise formal statement and its assumptions; choosing a statement that accurately expresses the intended mathematics remains part of the author's work. [1]
 
+## 3. Rewriting, simplifying, and unfolding
+
+Keep the definitions of `addOne` and `zeroSequence` from Section 1 in your Lean file when trying the examples below. In VS Code, move the cursor through a proof to inspect the local context and the goals in the Lean Infoview. [8]
+
+### 3.1 `rw` applies an equality you choose
+
+Let `a` and `b` be natural numbers, with `h : a = b` and `hb : 0 < b`. To prove `0 < a`, replace `a` by `b` in the goal. The resulting goal is `0 < b`, which `hb` proves.
+
+```lean
+example (a b : Nat) (h : a = b) (hb : 0 < b) : 0 < a := by
+  rw [h]
+  exact hb
+```
+
+The default direction is left to right. Use `rw [← h]` to go from right to left, and add `at` followed by a hypothesis name to rewrite in that hypothesis. In the same theorem, this turns `hb : 0 < b` into `hb : 0 < a`, which now proves the goal.
+
+```lean
+example (a b : Nat) (h : a = b) (hb : 0 < b) : 0 < a := by
+  rw [← h] at hb
+  exact hb
+```
+
+The rule can be a library lemma too. For instance, `rw [Nat.add_zero]` removes `+ 0` from a natural-number expression. To turn `a + 0` into `b` using `h : a = b`, use `rw [h, Nat.add_zero]`. Lean applies the rules in the given order and tries `rfl` on the resulting goal. If Lean cannot find the pattern, check the starting side of the rule and the location being rewritten. [10]
+
+### 3.2 `simp` applies a collection of rules
+
+The simplifier repeatedly applies its registered rules and any extra rules you supply. `simp [addOne]` can unfold the definition of `addOne` from Section 1.3 and use the standard rule for adding zero. Use `simp only [addOne, Nat.add_zero]` to select the rewrite rules explicitly. The form `simp [...] at h` simplifies a hypothesis. [10]
+
+When you already have a proof of the simplified statement, `simpa [...] using h` simplifies the goal and the type of `h`, then uses `h` to close the goal. Here `n` is a natural number and `h` proves `n + 1 = 4`. Unfolding `addOne` and removing the added zero puts the goal into that form.
+
+```lean
+example (n : Nat) (h : n + 1 = 4) : addOne n + 0 = 4 := by
+  simpa only [addOne, Nat.add_zero] using h
+```
+
+### 3.3 `change` restates a goal
+
+Let `n` be a natural number and let `f : Fin n → Nat` be a sequence of length `n`. Suppose `h` proves that `f i = 0` at each index `i`. To prove that `f` equals `zeroSequence n`, use `funext i` to reduce equality of the functions to equality of their values at an arbitrary input `i`. The goal is then `f i = zeroSequence n i`. By the definition of `zeroSequence`, the right-hand side reduces to `0`, so `change` lets us write the goal as `f i = 0`. [10]
+
+```lean
+example (n : Nat) (f : Fin n → Nat) (h : ∀ i : Fin n, f i = 0) :
+    f = zeroSequence n := by
+  funext i
+  change f i = 0
+  exact h i
+```
+
+`change` works when the two expressions are definitionally equal, meaning that Lean can identify them by computation and unfolding definitions. You can also expand a named definition directly with `unfold`. In the proof above, `unfold zeroSequence` after `funext i` also gives the goal `f i = 0`.
+
+## 4. Unpacking hypotheses and building proofs
+
+Let `P` and `Q` be predicates on the natural numbers, and let `h` be a proof that some natural number `n` satisfies both `P n` and `Q n`. We can prove that there is a number satisfying `Q` and `P` by using the same witness and reversing the order of the two proofs.
+
+- `obtain ⟨n, hP, hQ⟩ := h` names the witness `n` and the two proofs `hP : P n` and `hQ : Q n`. The form `rcases h with ⟨n, hP, hQ⟩` unpacks the same hypothesis.
+- `refine ⟨n, ?_⟩` supplies the witness. The placeholder `?_` asks Lean to create a goal for the remaining proof, `Q n ∧ P n`.
+- On a conjunction, `constructor` creates one goal for each conjunct, in order. Each `·` starts a block for one goal. [10]
+
+```lean
+example (P Q : Nat → Prop) (h : ∃ n : Nat, P n ∧ Q n) :
+    ∃ n : Nat, Q n ∧ P n := by
+  obtain ⟨n, hP, hQ⟩ := h
+  refine ⟨n, ?_⟩
+  constructor
+  · exact hQ
+  · exact hP
+```
+
+To split a proof according to the truth of a proposition `p`, use `by_cases hp : p`. The two branches have `hp : p` and `hp : ¬ p`, respectively. For a natural number `n`, the following proof uses a case split on `n = 0`. In each branch, `simp [h]` uses the new hypothesis to choose the corresponding branch of the `if` expression. [10]
+
+```lean
+example (n : Nat) : (if n = 0 then 0 else n) = n := by
+  by_cases h : n = 0
+  · simp [h]
+  · simp [h]
+```
+
+To split on the possible forms of an object, use `cases`. For example, `cases n` for a natural number gives a zero case and a successor case. [10]
+
+## 5. Chaining steps and finding lemmas
+
+Let `a`, `b`, and `c` be natural numbers with `hab : a = b` and `hbc : b ≤ c`. To show `a + 1 ≤ c + 1`, first rewrite `a` to `b`, then use the lemma that adding the same natural number on the right preserves the inequality.
+
+```lean
+example (a b c : Nat) (hab : a = b) (hbc : b ≤ c) :
+    a + 1 ≤ c + 1 := by
+  calc
+    a + 1 = b + 1 := by rw [hab]
+    _ ≤ c + 1 := Nat.add_le_add_right hbc 1
+```
+
+Each `calc` line has its own justification. On the second line, `_` stands for the preceding right-hand side, `b + 1`. Lean combines the equality and the inequality to obtain `a + 1 ≤ c + 1`. [10]
+
+To inspect a candidate lemma, put `#check Nat.add_le_add_right` on its own line outside the proof. If you have a goal and still need a lemma, try `exact?` inside the proof. It searches for a proof using the current hypotheses and available lemmas and may suggest an `exact` line you can inspect and keep. [10]
+
+In a project using Mathlib, put `import Mathlib` at the top of the file. The tactic `linarith` combines linear equalities and inequalities over types such as the rational numbers `ℚ`. Let `x` and `y` be rational numbers. If `h₁` bounds `x` above by `y + 2` and `h₂` bounds `y` above by `3`, then `linarith` can combine the two bounds to prove `x ≤ 5`. [11]
+
+```lean
+import Mathlib
+
+example (x y : ℚ) (h₁ : x ≤ y + 2) (h₂ : y ≤ 3) : x ≤ 5 := by
+  linarith
+```
+
 ---
 
 **Official documentation**
@@ -210,6 +314,8 @@ Tactics let us construct such a term through manageable local goals. Lean's kern
 7. [Theorem Proving in Lean 4: quantifiers and equality][7]
 8. [Tactic proofs and proof states][8]
 9. [Theorem Proving in Lean 4: tactics][9]
+10. [Lean Language Reference: tactic reference][10]
+11. [Mathlib documentation: `linarith`][11]
 
 [1]: https://lean-lang.org/doc/reference/latest/
 [2]: https://lean-lang.org/doc/reference/latest/The-Type-System/
@@ -220,3 +326,5 @@ Tactics let us construct such a term through manageable local goals. Lean's kern
 [7]: https://lean-lang.org/theorem_proving_in_lean4/Quantifiers-and-Equality/
 [8]: https://lean-lang.org/doc/reference/latest/Tactic-Proofs/
 [9]: https://lean-lang.org/theorem_proving_in_lean4/Tactics/
+[10]: https://lean-lang.org/doc/reference/latest/Tactic-Proofs/Tactic-Reference/
+[11]: https://leanprover-community.github.io/mathlib4_docs/Mathlib/Tactic/Linarith/Frontend.html

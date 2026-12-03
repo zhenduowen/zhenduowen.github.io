@@ -5,6 +5,7 @@ date: 2026-12-02
 author: Zhenduo
 categories: [Deep Learning, AI Infrastructure]
 tags: [Deepseek, Inference, AI Infra]
+mermaid: true
 ---
 
 # DeepInfer: Framework Architecture and an Inference Walkthrough
@@ -46,6 +47,10 @@ The public entry point is `LLM.generate()`. It registers requests, repeatedly ad
 `LLMEngine` connects this interface to a native scheduler and worker execution. Within the workers, main-model execution and sampling are separate stages. During decoding, sampling is followed by draft generation when speculation is enabled. Prefill sampling returns before invoking the drafter. [Sources: entry point][entry]; [worker][worker]; [sampler][sampler].
 
 ```mermaid
+---
+config:
+  flowchart: {rankSpacing: 20, nodeSpacing: 25, padding: 7}
+---
 flowchart TD
     Input["Prompt text or token IDs"] --> Entry
 
@@ -63,6 +68,7 @@ flowchart TD
 
     Result --> Output["Returned completion"]
 ```
+{: .mermaid-compact }
 
 *Figure 1. Logical execution flow inside the released engine. The loop advances inference; it does not imply that the entire prompt is recomputed on each iteration. CPU and accelerator stages can overlap, as discussed in Section 1.8.*
 
@@ -81,6 +87,10 @@ These stages benefit from different execution configurations. Prefill often has 
 DeepSeek documents a production architecture with separate vision encoding, prefill, decode, and cache-storage resources:
 
 ```mermaid
+---
+config:
+  flowchart: {rankSpacing: 20, nodeSpacing: 25, padding: 7}
+---
 flowchart TD
     Request["Incoming request"] -->|"Text"| Prefill["Prefill engines"]
     Request -->|"Images"| Vision["Vision encoder"]
@@ -91,6 +101,7 @@ flowchart TD
     Prefill -->|"Save reusable state"| Storage
     Decode -->|"Save reusable state"| Storage
 ```
+{: .mermaid-compact }
 
 *Figure 2. A schematic of the documented production deployment. Persistent storage, global routing, and complete stage disaggregation require infrastructure around the public engine. This figure describes a deployment arrangement, whereas Figure 1 describes the executable offline path.* [Source: deployment Q&A][deployment].
 
@@ -110,6 +121,10 @@ A DP64/EP64 configuration therefore consists of 64 request-processing ranks coop
 The following diagram follows one token in an illustrative four-device group with context parallelism disabled:
 
 ```mermaid
+---
+config:
+  flowchart: {rankSpacing: 20, nodeSpacing: 25, padding: 7}
+---
 flowchart TD
     Token["Request A token vector on GPU 0"] --> Attention["Attention on GPU 0"]
     Cache["Request A cache on GPU 0"] <--> Attention
@@ -125,6 +140,7 @@ flowchart TD
 
     Combine --> Next["Next layer on GPU 0"]
 ```
+{: .mermaid-compact }
 
 *Figure 3. Token-vector movement between attention and experts. Two remote destinations are shown from the selected expert set; other selected experts are omitted. Different tokens and layers can select different experts. The conceptual dispatch, computation, and combination stages may be fused by the runtime.*
 
@@ -160,6 +176,10 @@ DeepInfer's DSpark implementation appears under the class name `DFlash`. It uses
 The following diagram describes the steady-state decode loop after drafting has been initialized:
 
 ```mermaid
+---
+config:
+  flowchart: {rankSpacing: 20, nodeSpacing: 25, padding: 7}
+---
 flowchart TD
     Prefix["Confirmed prefix and cached state"] --> Draft["Generate draft tokens and confidences"]
     Draft --> Budget["Choose a verification prefix"]
@@ -174,6 +194,7 @@ flowchart TD
     Stop -->|"Yes"| Done["Finish request"]
     Stop -->|"No"| Draft
 ```
+{: .mermaid-compact }
 
 *Figure 4. Speculative verification and continuation. The draft computation and main-model computation are logical stages within the worker runtime; this diagram does not imply separate fleets of drafter GPUs. EOS means end of sequence.*
 
@@ -181,28 +202,28 @@ flowchart TD
 
 Later draft positions can be less useful because they contribute output only when the preceding proposals survive. Verifying every available draft can therefore spend computation on positions that will be discarded.
 
-For one request, let \(c_i\) be an estimate of the probability that draft position \(i\) passes verification, conditional on all preceding drafts passing. The estimated probability that the first \(j\) drafts survive is
+For one request, let $c_i$ be an estimate of the probability that draft position $i$ passes verification, conditional on all preceding drafts passing. The estimated probability that the first $j$ drafts survive is
 
-\[
+$$
 \prod_{i=1}^{j} c_i.
-\]
+$$
 
-If \(m\) draft positions are verified, the estimated number of useful output tokens is
+If $m$ draft positions are verified, the estimated number of useful output tokens is
 
-\[
+$$
 1+\sum_{j=1}^{m}\prod_{i=1}^{j}c_i.
-\]
+$$
 
-The initial \(1\) represents the ordinary target-model progress in the speculative step. This expression describes progress before an EOS token or output-length limit truncates the result.
+The initial $1$ represents the ordinary target-model progress in the speculative step. This expression describes progress before an EOS token or output-length limit truncates the result.
 
-For example, conditional confidence estimates \(0.9, 0.8, 0.4\) give prefix-survival estimates \(0.9, 0.72, 0.288\). The third position has substantially less expected benefit than the first.
+For example, conditional confidence estimates $0.9, 0.8, 0.4$ give prefix-survival estimates $0.9, 0.72, 0.288$. The third position has substantially less expected benefit than the first.
 
 The scheduler combines estimated output benefit with measured or estimated execution cost. Its guiding objective is
 
-\[
+$$
 \frac{\text{estimated useful output tokens}}
      {\text{estimated execution time}}.
-\]
+$$
 
 The implementation evaluates supported execution-size choices using a hardware performance curve and runtime timing estimates. Allocation among requests favors useful draft prefixes, with coordination across ranks. [Sources: verification-budget scheduler][mtp]; [device-side allocation][mtp-gpu].
 
@@ -222,13 +243,13 @@ Ordinary prefix reuse avoids recomputing compatible intermediate state for an al
 
 DeepInfer's bounded-replay optimization uses the model's producer/consumer organization. Later consumer layers can derive compressed attention information from shared representations. The implementation preserves the full representations needed to construct the relevant compressed KV state while compacting the token rows processed by later computation. [Sources: producer/consumer compaction][yoco]; [attention implementation][attn].
 
-Let \(s\) be the start position of a replayed suffix, \(i\) the current query position, \(w\) the attention-window length, and \(j\) a key position. The replayed local attention is restricted to
+Let $s$ be the start position of a replayed suffix, $i$ the current query position, $w$ the attention-window length, and $j$ a key position. The replayed local attention is restricted to
 
-\[
+$$
 \max\{s,\ i-w+1\}\leq j\leq i.
-\]
+$$
 
-The additional boundary \(s\) removes some dependencies that would have existed in a full reconstruction. **Bounded SWA replay is therefore approximate.**
+The additional boundary $s$ removes some dependencies that would have existed in a full reconstruction. **Bounded SWA replay is therefore approximate.**
 
 The documented base window is 128 tokens. The recommended retained suffix is 140 tokens, including margin for backtracking; the implementation checks that the retained suffix covers the window plus the maximum backtracking allowance. Reconstruction work can be bounded independently of total prompt length for a fixed model and window, while the complete prompt-processing workload still depends on prompt length. [Sources: replay metadata][replay]; [README][readme].
 
@@ -242,11 +263,11 @@ DeepInfer overlaps them. The worker launches the current main-model forward pass
 
 | Current accelerator work               | CPU work that can overlap it            |
 | -------------------------------------- | --------------------------------------- |
-| Sampling and drafting for step \(n\)   | Preparing the schedule for step \(n+1\) |
-| Main-model forward for step \(n+1\)    | Processing the outputs of step \(n\)    |
-| Sampling and drafting for step \(n+1\) | Preparing subsequent work               |
+| Sampling and drafting for step $n$   | Preparing the schedule for step $n+1$ |
+| Main-model forward for step $n+1$    | Processing the outputs of step $n$    |
+| Sampling and drafting for step $n+1$ | Preparing subsequent work               |
 
-Here \(n\) denotes an inference-step index. The next forward pass still depends on the preceding sampling results. Device-side input correction uses sampled tokens, acceptance counts, and remapping information directly, allowing the CPU to observe and process those results later.
+Here $n$ denotes an inference-step index. The next forward pass still depends on the preceding sampling results. Device-side input correction uses sampled tokens, acceptance counts, and remapping information directly, allowing the CPU to observe and process those results later.
 
 “Zero-overhead scheduling” describes the effort to hide CPU work behind useful device work. Scheduling still consumes computation. [Sources: worker execution][worker]; [model runner][runner].
 
@@ -294,9 +315,9 @@ Each configuration runs within one scale-up domain. The charts describe throughp
 
 The decode curves also use an explicit acceptance assumption. The documented sweep uses three draft tokens and assumes an average accepted fraction of 75%, converting measured step rates using
 
-\[
+$$
 1+3(0.75)=3.25
-\]
+$$
 
 output tokens per request per step. This is a plotting assumption rather than a measured acceptance rate. It is a different configuration from the runtime's default maximum draft length of five. [Source: example and benchmark documentation][examples].
 

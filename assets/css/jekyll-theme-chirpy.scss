@@ -26,6 +26,13 @@ div.scroll > .highlight {
     height: 400px;
 }
 
+/* Chirpy inserts the rendered diagram after the Mermaid code block. */
+.mermaid-compact + .mermaid > svg {
+    height: auto;
+    max-height: 75vh;
+    max-height: 75svh;
+}
+
 #manual-sidebar-toggle {
     display: none;
 }
