@@ -14,7 +14,7 @@ Lean is a proof assistant built on dependent type theory. You express a mathemat
 
 ## 1. Types, propositions, proofs, and dependent functions
 
-### 1.1 Objects have types; propositions are types of proofs
+### 1.1 Type
 
 A **term** is a Lean expression representing something, such as a number, a function, or a proof. The notation `t : A` means that the term `t` has type `A`. Types are themselves expressions and also have types. [2]
 
@@ -30,7 +30,7 @@ The last two lines distinguish a **statement** from its **proof**. Declaring `P 
 
 `Prop` and `Type` are universes: they classify types. Propositions belong to `Prop`, while familiar data types such as `Nat` belong to `Type`. Lean has a hierarchy of larger universes, but we will not need it here.
 
-### 1.2 The arrow describes a function type
+### 1.2 Function type
 
 For types `A` and `B`, the expression `A → B` is the type of functions that accept a term of type `A` and return a term of type `B`. Thus, given `f : A → B` and `a : A`, the application `f a` has type `B`. Function application uses spaces: Lean writes `f a` where ordinary mathematics often writes `f(a)`. [4]
 
@@ -66,7 +66,7 @@ def addOne : Nat → Nat :=
 
 Thus `fun n => n + 1` corresponds to the mathematical notation “`n` maps to `n + 1`.” The symbol `=>` separates the parameter from the function body; it is not implication. [4]
 
-### 1.4 Dependent types: the type can depend on a value
+### 1.4 Dependent type
 
 The word **dependent** means that a type can depend on a term. We have already met an example: `Fin n` depends on the natural number `n`. Changing `n` changes which indices belong to the type.
 
@@ -106,12 +106,14 @@ Here `rfl` supplies the reflexivity proof that a term equals itself. Applying `s
 
 Keep a predicate and a proof of a universal statement distinct. A predicate `Property : Nat → Prop` assigns a proposition `Property n` to each number. A proof `allHold : ∀ n : Nat, Property n` supplies a **proof** of that proposition for each number. Defining the predicate alone establishes none of those propositions.
 
-### 1.5 Reading a complete theorem declaration
+### 1.5 Reading a simple theorem
 
 ```lean
 theorem useImplication (P Q : Prop) (hPQ : P → Q) (hP : P) : Q :=
   hPQ hP
 ```
+
+Now we a read a simple theorem: the proof of Q implied by the proof of P.
 
 Read this from left to right. `theorem useImplication` names the result. The group `(P Q : Prop)` introduces two arbitrary propositions. The next two groups introduce proofs of `P → Q` and `P`. The final `: Q` specifies the conclusion, and `:= hPQ hP` supplies its proof by applying the implication to the assumed proof of `P`.
 
@@ -131,9 +133,9 @@ Some reading conventions used throughout this introduction are:
 
 Names such as `hP` are ordinary identifiers. The prefix `h` is a convention for a hypothesis or proof, with no special logical meaning. [4]
 
-## 2. Proving one proposition with tactics
+## 2. Tactics
 
-### 2.1 The proposition and its ordinary proof
+### 2.1 From existing proof
 
 Let `P`, `Q`, and `R` be propositions. We will prove that if `P` implies `Q` and `Q` implies `R`, then `P` implies `R`:
 
@@ -143,7 +145,11 @@ Let `P`, `Q`, and `R` be propositions. We will prove that if `P` implies `Q` and
 
 The ordinary proof is short. Assume the two implications and assume `P`. The first implication gives `Q`; the second then gives `R`. Lean can express exactly this reasoning while recording the proof of every intermediate statement.
 
-### 2.2 A tactic proof with a local intermediate fact
+### 2.2 Tactic: `by`
+
+We have shown that theorems can be proven via existing proof.
+
+How to prove a theorem locally?
 
 A **tactic** is an instruction that helps construct a proof term. The expression `by` starts a tactic block. During the proof, Lean displays a *local context* of available objects and hypotheses, together with a *goal* that remains to be proved. [8]
 
