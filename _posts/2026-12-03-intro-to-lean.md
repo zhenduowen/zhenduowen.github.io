@@ -1,6 +1,6 @@
 ---
-title: A brief Introduction to Lean4
-description: Lean4 kickstarter.
+title: A brief introduction to Lean 4
+description: Read types and proof terms, then prove that a list of natural numbers has sum zero exactly when every entry is zero.
 date: 2026-12-03
 author: Zhenduo
 categories: [General, ]
@@ -12,7 +12,11 @@ compress_html: false # Preserve indentation in Chirpy's highlighted code blocks.
 
 Lean is a proof assistant built on dependent type theory. You express a mathematical statement as a type, then construct a proof that has that type. Lean's kernel checks the resulting proof. The connection between types, functions, and proofs explains both Lean's notation and its approach to theorem proving. [1]
 
-## 1. Types, propositions, proofs, and dependent functions
+We will use Lean to prove that **a list of natural numbers has sum zero if and only if every entry is zero**. First we need to learn how to read its statement. In the [formal proof](#complete-proof), we will use Lean's account of what remains to be proved to choose each next step.
+
+To follow along, complete the setup for the Lean 4 extension in VS Code and open a file named `ZeroSum.lean`. The examples use Lean 4.33.1 with its standard library. In the editor, type `\to` followed by a space to enter `→`, or `\forall` followed by a space to enter `∀`. [Lean installation guide][11]
+
+## 1. Reading Lean notation
 
 ### 1.1 Type
 
@@ -28,7 +32,7 @@ A **term** is a Lean expression representing something, such as a number, a func
 
 The last two lines distinguish a **statement** from its **proof**. Declaring `P : Prop` introduces a proposition without asserting that it holds. A declaration `hP : P` supplies, or assumes, a proof of it. Lean treats each proposition as the type of its proofs: to prove `P`, construct a term of type `P`. This is called the *propositions-as-types* interpretation. [3]
 
-`Prop` and `Type` are universes: they classify types. Propositions belong to `Prop`, while familiar data types such as `Nat` belong to `Type`. Lean has a hierarchy of larger universes, but we will not need it here.
+`Prop` and `Type` are universes that classify types. Propositions belong to `Prop`, while familiar data types such as `Nat` belong to `Type`. Lean has a hierarchy of universes. The name `Type` abbreviates `Type 0`, and `Type u` denotes the universe at level `u`. We will see that notation in a library lemma.
 
 ### 1.2 Function type
 
@@ -47,7 +51,7 @@ The function takes `hP` as its input, not the proposition `P` itself. Both sides
 
 For example, suppose `n : Nat` and `X : Type`. The type `Fin n` consists of the natural numbers strictly below `n`, so `Fin 3` has the three indices `0, 1, 2`. A function `f : Fin n → X` assigns an element `f i : X` to each index `i : Fin n`. It therefore represents a sequence of length `n` with entries in `X`. The arrow has exactly the same function-type meaning here. [5]
 
-### 1.3 `→` and `->` describe a type; `=>` introduces a body
+### 1.3 Function types and function bodies
 
 Consider this complete definition:
 
@@ -99,10 +103,10 @@ A proof takes an arbitrary natural number `n` and returns a proof of the particu
 
 ```lean
 theorem selfEquality : ∀ n : Nat, n = n :=
-  fun n => rfl
+  fun n => Eq.refl n
 ```
 
-Here `rfl` supplies the reflexivity proof that a term equals itself. Applying `selfEquality` to `3` gives `selfEquality 3 : 3 = 3`; applying it to `5` gives a proof of `5 = 5`. The proof's type depends on the number supplied. Universal quantification is therefore represented by a dependent function type. [7]
+For each `n`, reflexivity supplies the proof `Eq.refl n : n = n`. Read `Eq.refl` as a *qualified name*. The prefix `Eq` identifies the namespace that groups declarations about equality, and `refl` names reflexivity within it. Applying `selfEquality` to `3` gives `selfEquality 3 : 3 = 3`. Applying it to `5` gives a proof of `5 = 5`. The proof's type depends on the number supplied. Universal quantification is therefore represented by a dependent function type. [7]
 
 Keep a predicate and a proof of a universal statement distinct. A predicate `Property : Nat → Prop` assigns a proposition `Property n` to each number. A proof `allHold : ∀ n : Nat, Property n` supplies a **proof** of that proposition for each number. Defining the predicate alone establishes none of those propositions.
 
@@ -112,8 +116,6 @@ Keep a predicate and a proof of a universal statement distinct. A predicate `Pro
 theorem useImplication (P Q : Prop) (hPQ : P → Q) (hP : P) : Q :=
   hPQ hP
 ```
-
-Now we a read a simple theorem: the proof of Q implied by the proof of P.
 
 Read this from left to right. `theorem useImplication` names the result. The group `(P Q : Prop)` introduces two arbitrary propositions. The next two groups introduce proofs of `P → Q` and `P`. The final `: Q` specifies the conclusion, and `:= hPQ hP` supplies its proof by applying the implication to the assumed proof of `P`.
 
@@ -133,179 +135,300 @@ Some reading conventions used throughout this introduction are:
 
 Names such as `hP` are ordinary identifiers. The prefix `h` is a convention for a hypothesis or proof, with no special logical meaning. [4]
 
-## 2. Tactics
+### 1.6 Lists, membership, and bounded quantifiers
 
-### 2.1 From existing proof
+A term `xs : List Nat` is a finite list of natural numbers. The two ways to build a list are `[]`, the empty list, and `a :: xs`, the list with first entry `a` (its *head*) followed by `xs` (its *tail*). Lean calls these constructors `List.nil` and `List.cons`. For example, `[0, 2, 0]` abbreviates `0 :: (2 :: (0 :: []))`. The notation `xs.sum` means `List.sum xs`. Use `#eval` to compute a value and place the cursor on the command to see the result, here `2`, in the Infoview. [12]
 
-Let `P`, `Q`, and `R` be propositions. We will prove that if `P` implies `Q` and `Q` implies `R`, then `P` implies `R`:
+```lean
+#eval [0, 2, 0].sum
+```
+
+For a natural number `x`, the proposition `x ∈ xs` says that `x` occurs in the list. In particular, `x ∈ a :: xs` reads as `x ∈ (a :: xs)`. The notation `∀ x ∈ xs, x = 0` abbreviates `∀ (x : Nat), x ∈ xs → x = 0`. We can give this property a name. Type `\in` and a space to enter `∈`.
+
+```lean
+def AllZero (xs : List Nat) : Prop :=
+  ∀ x ∈ xs, x = 0
+
+#check AllZero
+```
+
+The type of `AllZero` is `List Nat → Prop`. A proof `h : AllZero xs` takes two arguments. Given a number `x` and a proof `hx : x ∈ xs`, the application `h x hx` proves `x = 0`.
+
+### 1.7 Reading “and,” “or,” and “if and only if”
+
+Let `P` and `Q` be propositions. Each of the following connectives tells us what we can do with a proof. [3]
+
+- **Conjunction.** `P ∧ Q` means “`P` and `Q`.” Given `hP : P` and `hQ : Q`, the pair `⟨hP, hQ⟩` proves `P ∧ Q`. A proof of the conjunction can in turn be unpacked into those two components.
+- **Disjunction.** `P ∨ Q` means “`P` or `Q`.” A proof supplies one of the alternatives. To deduce a conclusion from it, show how to reach that conclusion in each case.
+- **Equivalence.** `P ↔ Q` means “`P` if and only if `Q`.” Given `e : P ↔ Q`, the expression `e.mp` has type `P → Q` and `e.mpr` has type `Q → P`. Thus `e.mp hP` proves `Q` from `hP : P`.
+
+For example, `List.mem_cons` says `x ∈ (a :: xs) ↔ (x = a ∨ x ∈ xs)`. Given `hx : x ∈ a :: xs`, read `List.mem_cons.mp hx` in two pieces. `List.mem_cons` is the name of a lemma in the `List` namespace. Appending `.mp` selects the forward direction of its equivalence, which takes `hx` to a proof that `x` equals the head or belongs to the tail.
+
+In VS Code, enter `∧`, `∨`, and `↔` with `\and`, `\or`, and `\iff`. Use `\langle` and `\rangle` for `⟨` and `⟩`. Follow each abbreviation with a space. [Lean editor abbreviations][14]
+
+### 1.8 Reading the type of a library lemma
+
+The dot in `List.sum_cons` is part of a qualified name. The underscore joins words in that name. To see which arguments the lemma takes and what it proves, ask Lean for its type.
+
+```lean
+#check List.sum_cons
+```
+
+Read the conclusion first. For a head `a` and a tail `l`, the equality `(a :: l).sum = a + l.sum` says how to evaluate the sum of a nonempty list. The parameters preceding that equality explain why the rule works for lists of several element types.
+
+- In `List.sum_cons.{u}` and `{α : Type u}`, the Greek letter `α` names the element type, and `u` is its universe level. For a list of natural numbers Lean infers `α` to be `Nat`.
+- The square brackets in `[Add α] [Zero α]` mark *instance arguments*. Lean looks up the addition and zero operations for `α`. For `Nat` it finds the usual ones.
+- The braces in `{a : α} {l : List α}` mark *implicit arguments*. Here Lean can infer the head and tail by matching the lemma against a sum. A parameter in parentheses, such as `(xs : List Nat)` in our definition, is *explicit*.
+
+The proof also uses `Nat.add_eq_zero_iff`, a lemma in the `Nat` namespace. Its conclusion `n + m = 0 ↔ n = 0 ∧ m = 0` groups as `(n + m = 0) ↔ ((n = 0) ∧ (m = 0))` for natural numbers `n` and `m`. Reading the outer connective first tells us that the lemma lets us pass in either direction between a zero sum and two equalities.
+
+### 1.9 Reading a proof block and its goals
+
+Suppose we have `e : P ↔ Q` and `hP : P`. To prove `P ∧ Q` we can supply the pair `⟨hP, e.mp hP⟩`. Here is the same construction written a line at a time. The keyword `by` starts a block of instructions called *tactics*. Indentation shows which lines belong to the block.
+
+```lean
+example (P Q : Prop) (e : P ↔ Q) (hP : P) : P ∧ Q := by
+  refine ⟨hP, ?_⟩
+  · exact e.mp hP
+```
+
+The first line inside the block supplies `hP` as the first component and leaves a *hole* `?_` for the second. Put the cursor at the end of that line. The Infoview lists `P`, `Q`, `e`, and `hP` in the local context, followed by `⊢ Q`. The symbol `⊢` marks the proposition still to prove, called the *goal*. A bullet `·` (type `\cdot` and a space) focuses its line and any indented continuation on one goal. Here `e.mp hP` fills the hole. [8]
+
+Four more conventions let us read the longer proof. [10]
+
+- **Cases.** After `induction xs with`, each `|` starts a branch and `=>` introduces its body. In `| nil =>` the list is empty. In `| cons a xs ih =>` we name the head, the tail, and the induction hypothesis for that tail. The Infoview label `case cons` identifies this branch. In `rcases List.mem_cons.mp hx with hxa | hxs`, the bar separates the two alternatives in the membership lemma. The names `hxa` and `hxs` belong to the head and tail cases respectively.
+- **Angle and square brackets.** With a conjunction, `refine ⟨ha, ?_⟩` builds a pair from a first proof `ha` and a hole. In `obtain ⟨ha, hs⟩ := h` the same brackets form a pattern that names the two components of an existing proof `h`. After a tactic, square brackets can enclose instructions for rewriting. In `simp [AllZero]` we ask to unfold `AllZero`. In `rw [List.sum_cons, Nat.add_eq_zero_iff]` the comma separates two rules to apply in order.
+- **Equality chains.** Suppose `hxa : x = a` and `ha : a = 0`. In a `calc` block, each line gives an equality and its justification after `:=`. If the first line reads `x = a := hxa`, then `_ = 0 := ha` continues from `a`. The underscore stands for the preceding right-hand side, so the chain proves `x = 0`.
+- **Question marks.** The standalone `?_` in a proof term leaves a goal to fill. In `exact?`, the question mark is part of the tactic's name. It asks Lean to search for a term that fills the current goal.
+
+## 2. When does a list have sum zero?
+
+For a list `xs : List Nat`, our claim is `xs.sum = 0 ↔ AllZero xs`. The forward implication says that if the sum is zero, every entry is zero. The reverse implication says that if every entry is zero, their sum is zero. The natural-number assumption matters in the forward direction. For integers, the list `[-1, 1]` has sum zero even though both entries are nonzero.
+
+### 2.1 Ordinary proof
+
+Induct on the list. The empty list has sum zero, and every entry is zero because it has no entries. For the induction step, assume the equivalence already holds for the tail `xs`. The sum of `a :: xs` is `a + xs.sum`.
+
+- **From the sum to the entries.** If `a + xs.sum = 0`, both summands are zero because they are natural numbers. The head is therefore zero. By the forward direction of the induction hypothesis, every entry of the tail is also zero. Together these account for every entry of `a :: xs`.
+- **From the entries to the sum.** If every entry of `a :: xs` is zero, the head is zero. Each entry of the tail also belongs to the whole list, so every entry of the tail is zero. By the reverse direction of the induction hypothesis, `xs.sum = 0`. Adding the head gives zero.
+
+## 3. The formal proof, step by step
+{: #complete-proof}
+
+For a list `xs : List Nat`, our claim is `xs.sum = 0 ↔ AllZero xs`. The symbol `↔` means “if and only if” (type `\iff` and a space). Here is the entire proof in a form you can paste into a fresh Lean file. The numbered comments mark the steps we will work through below. In VS Code, move the cursor to the end of a tactic line to see the resulting proof state in the Infoview. [8]
+
+```lean
+def AllZero (xs : List Nat) : Prop :=
+  ∀ x ∈ xs, x = 0
+
+theorem sum_eq_zero_iff_all_zero (xs : List Nat) :
+    xs.sum = 0 ↔ AllZero xs := by
+  -- 1. Induct on the list.
+  induction xs with
+  -- 2. Prove the equivalence for the empty list.
+  | nil => simp [AllZero]
+  | cons a xs ih =>
+    -- 3. Rewrite the sum, then prove the two directions.
+    rw [List.sum_cons, Nat.add_eq_zero_iff]
+    constructor
+    -- 4. Assume the head and the tail sum are zero.
+    · intro h
+      obtain ⟨ha, hs⟩ := h
+      -- 5. Fix an arbitrary entry of the list.
+      change ∀ x ∈ a :: xs, x = 0
+      intro x hx
+      -- 6. Split into the head and tail membership cases.
+      rcases List.mem_cons.mp hx with hxa | hxs
+      -- 7. Prove the entry is zero in each case.
+      · calc
+          x = a := hxa
+          _ = 0 := ha
+      · exact ih.mp hs x hxs
+    -- 8. For the converse, prove the head is zero.
+    · intro hall
+      have ha : a = 0 := hall a List.mem_cons_self
+      refine ⟨ha, ?_⟩
+      -- 9. Reduce the tail sum to a membership goal.
+      apply ih.mpr
+      intro x hx
+      apply hall x
+      -- 10. A tail entry belongs to the whole list.
+      exact List.mem_cons_of_mem a hx
+```
+
+### 3.1 Start the proof with `by` and `induction`
+
+We need to prove the equivalence for an arbitrary list `xs`. Its sum depends on how the list was built, and in the nonempty case our ordinary proof used the result for its tail. To express that argument, `by` opens a block in which we construct a proof term using instructions called *tactics*. The `induction` tactic gives us one goal for each way of building a list, together with the induction hypothesis for the tail in the nonempty case. We tell it which list to use. [9]
+
+```lean
+theorem sum_eq_zero_iff_all_zero (xs : List Nat) :
+    xs.sum = 0 ↔ AllZero xs := by
+  induction xs with
+```
+
+Lean names the cases `nil` for `[]` and `cons` for a head followed by a tail. We write the proof for each case after its name.
+
+### 3.2 Close the empty case with `simp`
+
+For `[]` we need to prove `[].sum = 0 ↔ AllZero []`. The empty sum is zero. On the right, unfolding `AllZero` asks us to show that every member of the empty list is zero. No number belongs to `[]`, so this holds for every number. Lean's `simp` tactic performs these reductions using its collection of simplification rules. We add `[AllZero]` to tell it to unfold our definition too.
+
+```lean
+  | nil => simp [AllZero]
+  | cons a xs ih =>
+```
+
+The first line closes the empty case. On the second line we name the head `a`, the tail `xs`, and the induction hypothesis `ih`. The Infoview now shows
 
 ```text
-(P → Q) → (Q → R) → P → R
+case cons
+a : Nat
+xs : List Nat
+ih : xs.sum = 0 ↔ AllZero xs
+⊢ (a :: xs).sum = 0 ↔ AllZero (a :: xs)
 ```
 
-The ordinary proof is short. Assume the two implications and assume `P`. The first implication gives `Q`; the second then gives `R`. Lean can express exactly this reasoning while recording the proof of every intermediate statement.
+The lines under `case cons` list the objects and hypotheses in scope. The proposition to the right of `⊢` is the goal. Compare the last two lines. We may use `ih` for the tail `xs`, and we must prove the equivalence for the longer list `a :: xs`.
 
-### 2.2 Tactic: `by`
+### 3.3 Rewrite the sum with `rw` and split the equivalence with `constructor`
 
-We have shown that theorems can be proven via existing proof.
-
-How to prove a theorem locally?
-
-A **tactic** is an instruction that helps construct a proof term. The expression `by` starts a tactic block. During the proof, Lean displays a *local context* of available objects and hypotheses, together with a *goal* that remains to be proved. [8]
+We need to connect the sum of `a :: xs` to the sum of `xs` before we can use `ih`. Two library lemmas give us the arithmetic from the ordinary proof. To inspect them, put these commands outside the theorem.
 
 ```lean
-theorem implicationChain (P Q R : Prop) :
-    (P → Q) → (Q → R) → P → R := by
-  intro hPQ hQR hP
-  have hQ : Q := by
-    apply hPQ
-    exact hP
-  exact hQR hQ
+#check List.sum_cons
+#check Nat.add_eq_zero_iff
 ```
 
-**Step 1: introduce the assumptions.** The tactic `intro hPQ hQR hP` introduces a proof for each successive premise. The resulting proof state is:
+The first lemma gives `(a :: xs).sum = a + xs.sum`. The second says that for natural numbers `n` and `m`, `n + m = 0 ↔ n = 0 ∧ m = 0`, where `∧` means “and.” Lean's `rw` tactic rewrites a goal with the rules we supply, in order. The first rewrite exposes the addition that the second rule needs.
+
+```lean
+    rw [List.sum_cons, Nat.add_eq_zero_iff]
+```
 
 ```text
-P Q R : Prop
-hPQ : P → Q
-hQR : Q → R
-hP : P
-⊢ R
+⊢ a = 0 ∧ xs.sum = 0 ↔ AllZero (a :: xs)
 ```
 
-Everything above `⊢` is available in the local context. The proposition after `⊢` is the current goal. We must construct a proof of `R` using these assumptions.
-
-**Step 2: establish a local fact.** The line `have hQ : Q := by` starts a smaller proof whose goal is `Q`. We already have `hPQ : P → Q`. The tactic `apply hPQ` works backward from its conclusion: a proof of `P` would let `hPQ` produce the required proof of `Q`, so the local goal becomes `P`. The next line, `exact hP`, supplies that proof.
-
-The smaller proof is now complete. Lean resumes the outer goal `R`, with the new local fact `hQ : Q` available. Indentation marks the boundary of this nested proof.
-
-**Step 3: supply the final proof.** The term `hQR hQ` has type `R`, because `hQR : Q → R` and `hQ : Q`. The tactic `exact hQR hQ` supplies that term and closes the goal. [9]
-
-These four tactics capture a useful basic workflow:
-
-| Tactic  | Role in this proof                                                    |
-| ------- | --------------------------------------------------------------------- |
-| `intro` | Assume the premises of the implication being proved.                  |
-| `have`  | Establish and name an intermediate fact in the local context.         |
-| `apply` | Reduce the current goal to the premise needed by a known implication. |
-| `exact` | Supply a proof of the current goal.                                   |
-
-### 2.3 The connection back to functions
-
-The same proposition has a direct proof using a function expression:
+The outer connective is `↔`. A proof requires two functions, one in each direction. Lean's `constructor` tactic opens a goal for each part required to build a proof of the current proposition. For an equivalence, its first goal is the forward implication and its second is the converse. [10]
 
 ```lean
-example (P Q R : Prop) :
-    (P → Q) → (Q → R) → P → R :=
-  fun hPQ hQR hP => hQR (hPQ hP)
+    constructor
 ```
 
-The function receives the three assumed proofs. It first constructs `hPQ hP : Q`, then constructs `hQR (hPQ hP) : R`. This makes the roles of the arrows visible: `→` describes the proof's type, while `=>` introduces the body of the function that supplies the proof.
+### 3.4 Assume and unpack the conjunction with `intro` and `obtain`
 
-Tactics let us construct such a term through manageable local goals. Lean's kernel checks the completed term against the theorem's type. The guarantee concerns the precise formal statement and its assumptions; choosing a statement that accurately expresses the intended mathematics remains part of the author's work. [1]
-
-## 3. Rewriting, simplifying, and unfolding
-
-Keep the definitions of `addOne` and `zeroSequence` from Section 1 in your Lean file when trying the examples below. In VS Code, move the cursor through a proof to inspect the local context and the goals in the Lean Infoview. [8]
-
-### 3.1 `rw` applies an equality you choose
-
-Let `a` and `b` be natural numbers, with `h : a = b` and `hb : 0 < b`. To prove `0 < a`, replace `a` by `b` in the goal. The resulting goal is `0 < b`, which `hb` proves.
+Our first goal is `(a = 0 ∧ xs.sum = 0) → AllZero (a :: xs)`. To prove an implication, we may assume its premise. Lean's `intro` tactic moves the premise into the local context and gives it a name. Here that premise contains two facts joined by `∧`. The `obtain` tactic lets us unpack the proof and name each fact separately.
 
 ```lean
-example (a b : Nat) (h : a = b) (hb : 0 < b) : 0 < a := by
-  rw [h]
-  exact hb
+    · intro h
+      obtain ⟨ha, hs⟩ := h
 ```
 
-The default direction is left to right. Use `rw [← h]` to go from right to left, and add `at` followed by a hypothesis name to rewrite in that hypothesis. In the same theorem, this turns `hb : 0 < b` into `hb : 0 < a`, which now proves the goal.
+The bullet `·` focuses the indented lines on the first goal from `constructor`. After `intro h` we have `h : a = 0 ∧ xs.sum = 0`. After `obtain` we can use `ha : a = 0` for the head and `hs : xs.sum = 0` for the tail. To enter the angle brackets, type `\langle` and `\rangle` followed by spaces.
+
+### 3.5 Fix an arbitrary entry with `change` and `intro`
+
+We now need to prove `AllZero (a :: xs)`. By definition, this means that any number belonging to `a :: xs` is zero. Lean's `change` tactic lets us restate a goal when Lean can identify the two forms by computation. Unfolding `AllZero` gives exactly the following restatement. Once the quantifier and the membership premise are visible, we can introduce both.
 
 ```lean
-example (a b : Nat) (h : a = b) (hb : 0 < b) : 0 < a := by
-  rw [← h] at hb
-  exact hb
+      change ∀ x ∈ a :: xs, x = 0
+      intro x hx
 ```
 
-The rule can be a library lemma too. For instance, `rw [Nat.add_zero]` removes `+ 0` from a natural-number expression. To turn `a + 0` into `b` using `h : a = b`, use `rw [h, Nat.add_zero]`. Lean applies the rules in the given order and tries `rfl` on the resulting goal. If Lean cannot find the pattern, check the starting side of the rule and the location being rewritten. [10]
+Here `intro` first fixes an arbitrary natural number `x`, then assumes `hx : x ∈ a :: xs`. Our goal is `x = 0`.
 
-### 3.2 `simp` applies a collection of rules
+### 3.6 Split membership into two cases with `rcases`
 
-The simplifier repeatedly applies its registered rules and any extra rules you supply. `simp [addOne]` can unfold the definition of `addOne` from Section 1.3 and use the standard rule for adding zero. Use `simp only [addOne, Nat.add_zero]` to select the rewrite rules explicitly. The form `simp [...] at h` simplifies a hypothesis. [10]
-
-When you already have a proof of the simplified statement, `simpa [...] using h` simplifies the goal and the type of `h`, then uses `h` to close the goal. Here `n` is a natural number and `h` proves `n + 1 = 4`. Unfolding `addOne` and removing the added zero puts the goal into that form.
+To show `x = 0`, we need to know what `hx` tells us about `x`. The lemma `List.mem_cons` gives the equivalence `x ∈ a :: xs ↔ x = a ∨ x ∈ xs`, where `∨` means “or.” For a proof `e` of an equivalence `P ↔ Q`, `e.mp` takes a proof of `P` to a proof of `Q`. Thus `List.mem_cons.mp hx` proves the disjunction. Lean's `rcases` tactic lets us reason separately from each alternative.
 
 ```lean
-example (n : Nat) (h : n + 1 = 4) : addOne n + 0 = 4 := by
-  simpa only [addOne, Nat.add_zero] using h
+      rcases List.mem_cons.mp hx with hxa | hxs
 ```
 
-### 3.3 `change` restates a goal
+The vertical bar separates the two cases. In the first we have `hxa : x = a`. In the second we have `hxs : x ∈ xs`. Both ask us to prove `x = 0`.
 
-Let `n` be a natural number and let `f : Fin n → Nat` be a sequence of length `n`. Suppose `h` proves that `f i = 0` at each index `i`. To prove that `f` equals `zeroSequence n`, use `funext i` to reduce equality of the functions to equality of their values at an arbitrary input `i`. The goal is then `f i = zeroSequence n i`. By the definition of `zeroSequence`, the right-hand side reduces to `0`, so `change` lets us write the goal as `f i = 0`. [10]
+### 3.7 Close the head and tail cases with `calc` and `exact`
+
+In the head case we know `x = a` and `a = 0`. Lean's `calc` syntax lets us chain these equalities, giving a justification after each `:=`.
 
 ```lean
-example (n : Nat) (f : Fin n → Nat) (h : ∀ i : Fin n, f i = 0) :
-    f = zeroSequence n := by
-  funext i
-  change f i = 0
-  exact h i
+      · calc
+          x = a := hxa
+          _ = 0 := ha
 ```
 
-`change` works when the two expressions are definitionally equal, meaning that Lean can identify them by computation and unfolding definitions. You can also expand a named definition directly with `unfold`. In the proof above, `unfold zeroSequence` after `funext i` also gives the goal `f i = 0`.
+The underscore on the second line stands for the preceding right-hand side, `a`. Transitivity gives the required equality `x = 0`.
 
-## 4. Unpacking hypotheses and building proofs
-
-Let `P` and `Q` be predicates on the natural numbers, and let `h` be a proof that some natural number `n` satisfies both `P n` and `Q n`. We can prove that there is a number satisfying `Q` and `P` by using the same witness and reversing the order of the two proofs.
-
-- `obtain ⟨n, hP, hQ⟩ := h` names the witness `n` and the two proofs `hP : P n` and `hQ : Q n`. The form `rcases h with ⟨n, hP, hQ⟩` unpacks the same hypothesis.
-- `refine ⟨n, ?_⟩` supplies the witness. The placeholder `?_` asks Lean to create a goal for the remaining proof, `Q n ∧ P n`.
-- On a conjunction, `constructor` creates one goal for each conjunct, in order. Each `·` starts a block for one goal. [10]
+In the tail case we have `hs : xs.sum = 0` and `hxs : x ∈ xs`. By the forward direction of the induction hypothesis, `ih.mp hs` proves `AllZero xs`. Applying this proof to `x` and `hxs` gives a term of type `x = 0`. When we have a term of the goal's type, the `exact` tactic supplies it and closes the goal.
 
 ```lean
-example (P Q : Nat → Prop) (h : ∃ n : Nat, P n ∧ Q n) :
-    ∃ n : Nat, Q n ∧ P n := by
-  obtain ⟨n, hP, hQ⟩ := h
-  refine ⟨n, ?_⟩
-  constructor
-  · exact hQ
-  · exact hP
+      · exact ih.mp hs x hxs
 ```
 
-To split a proof according to the truth of a proposition `p`, use `by_cases hp : p`. The two branches have `hp : p` and `hp : ¬ p`, respectively. For a natural number `n`, the following proof uses a case split on `n = 0`. In each branch, `simp [h]` uses the new hypothesis to choose the corresponding branch of the `if` expression. [10]
+Both membership cases are complete. We have proved the forward implication for `a :: xs`.
+
+### 3.8 Build the converse with `have` and `refine`
+
+We now need to prove `AllZero (a :: xs) → (a = 0 ∧ xs.sum = 0)`. As before, `intro` lets us assume the premise. Call it `hall`. For the first conjunct we need `a = 0`. Since `List.mem_cons_self` proves that the head belongs to its own list, `hall a List.mem_cons_self` supplies exactly that equality. Lean's `have` tactic lets us name this local fact. Then `refine` lets us build the conjunction using the part we know and leave a goal for the other part.
 
 ```lean
-example (n : Nat) : (if n = 0 then 0 else n) = n := by
-  by_cases h : n = 0
-  · simp [h]
-  · simp [h]
+    · intro hall
+      have ha : a = 0 := hall a List.mem_cons_self
+      refine ⟨ha, ?_⟩
 ```
 
-To split on the possible forms of an object, use `cases`. For example, `cases n` for a natural number gives a zero case and a successor case. [10]
+Here `hall a` expects a proof of `a ∈ a :: xs`, so Lean infers the head and tail arguments of `List.mem_cons_self`. In the pair `⟨ha, ?_⟩`, `ha` proves the first conjunct. The hole `?_` leaves us with the second.
 
-## 5. Chaining steps and finding lemmas
+```text
+⊢ xs.sum = 0
+```
 
-Let `a`, `b`, and `c` be natural numbers with `hab : a = b` and `hbc : b ≤ c`. To show `a + 1 ≤ c + 1`, first rewrite `a` to `b`, then use the lemma that adding the same natural number on the right preserves the inequality.
+### 3.9 Work backward from the tail sum with `apply`
+
+We need `xs.sum = 0`. Try `exact ih` at this point in the editor. Lean reports a type mismatch because `ih` proves the equivalence `xs.sum = 0 ↔ AllZero xs`. Its reverse direction, `ih.mpr : AllZero xs → xs.sum = 0`, has the conclusion we need. Lean's `apply` tactic matches that conclusion to our goal and asks us to prove the premise. Replace the trial line with
 
 ```lean
-example (a b c : Nat) (hab : a = b) (hbc : b ≤ c) :
-    a + 1 ≤ c + 1 := by
-  calc
-    a + 1 = b + 1 := by rw [hab]
-    _ ≤ c + 1 := Nat.add_le_add_right hbc 1
+      apply ih.mpr
 ```
 
-Each `calc` line has its own justification. On the second line, `_` stands for the preceding right-hand side, `b + 1`. Lean combines the equality and the inequality to obtain `a + 1 ≤ c + 1`. [10]
-
-To inspect a candidate lemma, put `#check Nat.add_le_add_right` on its own line outside the proof. If you have a goal and still need a lemma, try `exact?` inside the proof. It searches for a proof using the current hypotheses and available lemmas and may suggest an `exact` line you can inspect and keep. [10]
-
-In a project using Mathlib, put `import Mathlib` at the top of the file. The tactic `linarith` combines linear equalities and inequalities over types such as the rational numbers `ℚ`. Let `x` and `y` be rational numbers. If `h₁` bounds `x` above by `y + 2` and `h₂` bounds `y` above by `3`, then `linarith` can combine the two bounds to prove `x ≤ 5`. [11]
+Now our goal is `AllZero xs`. Fix an arbitrary entry `x` of the tail, with membership proof `hx`. To prove `x = 0` we can again work backward, this time using `hall x`. It gives `x = 0` if we can show that `x` belongs to the whole list.
 
 ```lean
-import Mathlib
-
-example (x y : ℚ) (h₁ : x ≤ y + 2) (h₂ : y ≤ 3) : x ≤ 5 := by
-  linarith
+      intro x hx
+      apply hall x
 ```
+
+The relevant lines of the resulting proof state are
+
+```text
+x : Nat
+hx : x ∈ xs
+⊢ x ∈ a :: xs
+```
+
+### 3.10 Find the membership lemma with `exact?` and finish with `exact`
+
+It remains to show that an entry of the tail belongs to the whole list. We have the tail membership proof `hx` and need a lemma that carries it across the addition of the head `a`. When we know the goal but do not know the lemma's name, `exact?` searches for a term that closes the goal. Try it as the final line. On Lean 4.33.1 it suggests
+
+```lean
+      exact List.mem_cons_of_mem a hx
+```
+
+To read the lemma on its own, enter `#check List.mem_cons_of_mem` outside the theorem. Its first explicit argument is the new head, and its second is the proof of membership in the tail. With the suggested line in place, Lean has closed the last goal of the converse and the induction is complete.
+
+## 4. Recognizing the library theorem
+
+Lean's library also contains this theorem. To recognize it under its library name, compare the conclusion printed by `#check` with the definition of `AllZero`.
+
+```lean
+#check List.sum_eq_zero_iff_forall_eq_nat
+
+example (xs : List Nat) : xs.sum = 0 ↔ AllZero xs :=
+  List.sum_eq_zero_iff_forall_eq_nat
+```
+
+The library states the right-hand side as `∀ (x : Nat), x ∈ xs → x = 0`. Unfolding `AllZero xs` gives that same proposition, so Lean accepts the library theorem directly as a proof term. This is the same check Lean performed for `hPQ hP` in Section 1.5, now for a theorem whose proof we can also build ourselves.
+
+For further reading, the tactic reference covers `funext` for proving equality of functions by comparing their values at each input. Mathlib's `linarith` handles proofs that combine linear equalities and inequalities. [Lean tactic reference][10] · [Mathlib documentation for `linarith`][13]
 
 ---
 
@@ -321,7 +444,10 @@ example (x y : ℚ) (h₁ : x ≤ y + 2) (h₂ : y ≤ 3) : x ≤ 5 := by
 8. [Tactic proofs and proof states][8]
 9. [Theorem Proving in Lean 4: tactics][9]
 10. [Lean Language Reference: tactic reference][10]
-11. [Mathlib documentation: `linarith`][11]
+11. [Installing Lean][11]
+12. [Linked lists][12]
+13. [Mathlib documentation for `linarith`][13]
+14. [Unicode input abbreviations in the Lean VS Code extension][14]
 
 [1]: https://lean-lang.org/doc/reference/latest/
 [2]: https://lean-lang.org/doc/reference/latest/The-Type-System/
@@ -333,4 +459,7 @@ example (x y : ℚ) (h₁ : x ≤ y + 2) (h₂ : y ≤ 3) : x ≤ 5 := by
 [8]: https://lean-lang.org/doc/reference/latest/Tactic-Proofs/
 [9]: https://lean-lang.org/theorem_proving_in_lean4/Tactics/
 [10]: https://lean-lang.org/doc/reference/latest/Tactic-Proofs/Tactic-Reference/
-[11]: https://leanprover-community.github.io/mathlib4_docs/Mathlib/Tactic/Linarith/Frontend.html
+[11]: https://lean-lang.org/install/
+[12]: https://lean-lang.org/doc/reference/latest/Basic-Types/Linked-Lists/
+[13]: https://leanprover-community.github.io/mathlib4_docs/Mathlib/Tactic/Linarith/Frontend.html
+[14]: https://github.com/leanprover/vscode-lean4/blob/master/lean4-unicode-input/src/abbreviations.json
