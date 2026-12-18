@@ -7,6 +7,8 @@
   .bundle
 {%- endif -%}
 ';
+@use 'abstracts/breakpoints' as bp;
+@use 'abstracts/variables' as v;
 
 /* append your custom style below */
 /* Chirpy removes the <pre> wrapper when adding a code header. Restore the
@@ -34,10 +36,56 @@ div.scroll > .highlight {
 }
 
 #manual-sidebar-toggle {
-    display: none;
+    --sidebar-breakpoint: #{bp.get(lg)};
+    position: fixed;
+    z-index: 20;
+    top: 50%;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid var(--sidebar-border-color);
+    border-left: 0;
+    border-radius: 0 0.5rem 0.5rem 0;
+    color: var(--sidebar-btn-color);
+    background-color: var(--sidebar-btn-bg);
+    box-shadow: var(--main-wrapper-bg, transparent) 0 0 0 1px;
+    transform: translateY(-50%);
+    transition: left 0.4s ease;
+
+    &:hover {
+        color: var(--sidebar-active-color);
+        background-color: var(--sidebar-hover-bg);
+    }
+
+    &[aria-expanded='true'] {
+        left: min(#{v.$sidebar-width} - 1rem, 100% - 2rem);
+
+        @include bp.xxxl {
+            left: calc(#{v.$sidebar-width-large} - 1rem);
+        }
+    }
 }
 
-@media (min-width: 992px) {
+@include bp.lt(bp.get(lg)) {
+    #manual-sidebar-toggle {
+        width: 1.5rem;
+        height: 3rem;
+        color: var(--sidebar-muted-color);
+    }
+}
+
+/* Leave room for the fixed tab beside the text on phones. */
+@include bp.lt(bp.get(md)) {
+    #main-wrapper > .container > .row {
+        padding-left: 0.75rem;
+    }
+}
+
+@include bp.lg {
     #sidebar,
     #main-wrapper,
     #manual-sidebar-toggle {
@@ -47,50 +95,11 @@ div.scroll > .highlight {
             transform 0.25s ease;
     }
 
-    #manual-sidebar-toggle {
-        position: fixed;
-        z-index: 20;
-        top: 50%;
-        left: 244px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 2rem;
-        height: 2.5rem;
-        padding: 0;
-        border: 1px solid var(--sidebar-border-color);
-        border-left: 0;
-        border-radius: 0 0.5rem 0.5rem 0;
-        color: var(--sidebar-btn-color);
-        background-color: var(--sidebar-btn-bg);
-        box-shadow: var(--main-wrapper-bg, transparent) 0 0 0 1px;
-        transform: translateY(-50%);
-    }
-
-    #manual-sidebar-toggle:hover {
-        color: var(--sidebar-active-color);
-        background-color: var(--sidebar-hover-bg);
-    }
-
     body.manual-sidebar-collapsed #sidebar {
-        transform: translateX(-260px);
+        transform: translateX(-100%);
     }
 
     body.manual-sidebar-collapsed #main-wrapper {
         margin-left: 0;
-    }
-
-    body.manual-sidebar-collapsed #manual-sidebar-toggle {
-        left: 0;
-    }
-}
-
-@media (min-width: 1650px) {
-    #manual-sidebar-toggle {
-        left: 284px;
-    }
-
-    body.manual-sidebar-collapsed #sidebar {
-        transform: translateX(-300px);
     }
 }

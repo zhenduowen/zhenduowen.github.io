@@ -35,7 +35,7 @@ layout: compress
     <button
       type="button"
       id="manual-sidebar-toggle"
-      class="btn btn-link"
+      class="btn btn-link text-decoration-none"
       aria-label="Hide sidebar"
       aria-expanded="true"
       aria-controls="sidebar"
@@ -111,25 +111,47 @@ layout: compress
       (() => {
         const toggle = document.getElementById('manual-sidebar-toggle');
         const icon = toggle?.querySelector('i');
+        const mobileToggle = document.getElementById('sidebar-trigger');
         const storageKey = 'manual-sidebar-collapsed';
 
-        if (!toggle || !icon) {
+        if (!toggle || !icon || !mobileToggle) {
           return;
         }
 
-        const setCollapsed = (collapsed) => {
-          document.body.classList.toggle('manual-sidebar-collapsed', collapsed);
+        const breakpoint = getComputedStyle(toggle).getPropertyValue('--sidebar-breakpoint');
+        const desktop = window.matchMedia(`(min-width: ${breakpoint})`);
+        const mobileOpen = () => document.body.hasAttribute('sidebar-display');
+
+        const syncToggle = () => {
+          const collapsed = desktop.matches
+            ? document.body.classList.contains(storageKey)
+            : !mobileOpen();
           toggle.setAttribute('aria-expanded', String(!collapsed));
           toggle.setAttribute('aria-label', collapsed ? 'Show sidebar' : 'Hide sidebar');
           icon.classList.toggle('fa-angle-left', !collapsed);
           icon.classList.toggle('fa-angle-right', collapsed);
         };
 
-        setCollapsed(localStorage.getItem(storageKey) === 'true');
+        document.body.classList.toggle(storageKey, localStorage.getItem(storageKey) === 'true');
+        syncToggle();
+
+        /* Chirpy manages the mobile drawer through the menu button and backdrop. */
+        new MutationObserver(syncToggle).observe(document.body, { attributeFilter: ['sidebar-display'] });
+        desktop.addEventListener('change', () => {
+          if (desktop.matches && mobileOpen()) {
+            mobileToggle.click();
+          }
+          syncToggle();
+        });
 
         toggle.addEventListener('click', () => {
-          const collapsed = !document.body.classList.contains('manual-sidebar-collapsed');
-          setCollapsed(collapsed);
+          if (!desktop.matches) {
+            mobileToggle.click();
+            return;
+          }
+
+          const collapsed = document.body.classList.toggle(storageKey);
+          syncToggle();
           localStorage.setItem(storageKey, String(collapsed));
         });
       })();

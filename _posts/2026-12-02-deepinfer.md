@@ -6,6 +6,7 @@ author: Zhenduo
 categories: [Deep Learning, AI Infrastructure]
 tags: [Deepseek, Inference, AI Infra]
 mermaid: true
+published: false
 ---
 
 # DeepInfer: Framework Architecture and an Inference Walkthrough
@@ -261,11 +262,11 @@ CPU scheduling, output processing, and accelerator computation would create idle
 
 DeepInfer overlaps them. The worker launches the current main-model forward pass, processes the previous step's output, and then launches current sampling and drafting. Current output processing is deferred until the next step. [Source: worker execution][worker].
 
-| Current accelerator work               | CPU work that can overlap it            |
-| -------------------------------------- | --------------------------------------- |
+| Current accelerator work             | CPU work that can overlap it          |
+| ------------------------------------ | ------------------------------------- |
 | Sampling and drafting for step $n$   | Preparing the schedule for step $n+1$ |
 | Main-model forward for step $n+1$    | Processing the outputs of step $n$    |
-| Sampling and drafting for step $n+1$ | Preparing subsequent work               |
+| Sampling and drafting for step $n+1$ | Preparing subsequent work             |
 
 Here $n$ denotes an inference-step index. The next forward pass still depends on the preceding sampling results. Device-side input correction uses sampled tokens, acceptance counts, and remapping information directly, allowing the CPU to observe and process those results later.
 
