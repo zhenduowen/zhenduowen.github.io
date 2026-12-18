@@ -35,6 +35,16 @@ div.scroll > .highlight {
     max-height: 75svh;
 }
 
+#sidebar .site-subtitle button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0.75rem 1rem;
+    margin: -0.75rem -1rem;
+    touch-action: manipulation;
+}
+
 #manual-sidebar-toggle {
     --sidebar-breakpoint: #{bp.get(lg)};
     position: fixed;

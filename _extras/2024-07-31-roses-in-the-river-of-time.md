@@ -2,10 +2,11 @@
 title: 关于 时间的玫瑰
 date: 2024-07-31
 author: Zhenduo
-categories: [Literature, Poetry]
-tags: [Literature, Poetry, 现代诗歌]
-hide_from_recently_updated: true
-published: true
+layout: post
+permalink: /extras/
+sitemap: false
+comments: false
+toc: true
 ---
 
 

@@ -1,0 +1,26 @@
+{% if page.collection == 'extras' %}
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <style>
+    html:not(.revealed), .share-wrapper, .post-navigation { display: none !important; }
+  </style>
+  <script>
+    (() => {
+      const home = {{ '/' | relative_url | jsonify }};
+      const key = 'reveal-extra';
+      if (sessionStorage.getItem(key) !== 'once') {
+        location.replace(home);
+        return;
+      }
+
+      sessionStorage.removeItem(key);
+      document.documentElement.classList.add('revealed');
+      window.addEventListener('pagehide', () => document.documentElement.classList.remove('revealed'));
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) location.replace(home);
+      });
+    })();
+  </script>
+{% else %}
+  <script defer src="{{ '/assets/js/extra.js' | relative_url }}"></script>
+{% endif %}
