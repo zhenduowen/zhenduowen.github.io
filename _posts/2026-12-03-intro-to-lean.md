@@ -6,7 +6,7 @@ author: Zhenduo
 categories: [General]
 tags: [General]
 compress_html: false # Preserve indentation in Chirpy's highlighted code blocks.
-published: false
+published: true
 ---
 
 Suppose a finite list of natural numbers has sum zero. Pick any entry. How do you know it is zero?
@@ -15,7 +15,7 @@ One argument bounds the entry between zero and the sum. Another separates the fi
 
 Lean is a proof assistant. As you write a proof, it shows you the hypotheses you can use and the statement you still have to prove. We will start with a two-line proof, then use induction to prove that **a list of natural numbers has sum zero if and only if every entry is zero**. We will also see how to find a lemma when we know what it should say but have no idea what Lean calls it.
 
-On a first reading, keep the editor open through the [induction](#complete-proof). To practice, try the [three exercises](#practice). When you are writing a proof of your own, you can jump to [finding lemmas](#finding-lemmas), [rewriting](#equality), [Mathlib](#mathlib), or the [quick reference](#reference).
+On a first reading, keep the editor open through the [induction](#3-prove-the-equivalence-by-induction). To practice, try the [three exercises](#7-practice-on-three-new-goals). When you are writing a proof of your own, you can jump to [finding lemmas](#4-find-a-lemma-from-the-goal), [rewriting](#5-decide-when-to-compute-rewrite-or-simplify), [Mathlib](#8-use-mathlib-in-a-project), or the [quick reference](#9-quick-reference).
 
 ## 1. Write a first proof
 
@@ -30,7 +30,7 @@ cd FirstProofs
 
 The first command creates a project in a folder called `FirstProofs`. Its `lean-toolchain` file selects Lean 4.33.1, the version used here. In VS Code choose **File → Open Folder**, open the folder containing `lean-toolchain` and `lakefile.toml`, and create `ZeroSum.lean` alongside them.
 
-Until the [Mathlib section](#mathlib), add the Lean examples to this file in order. They need no imports. Start by asking Lean to calculate the sum of the list with entries zero, two and zero.
+Until the [Mathlib section](#8-use-mathlib-in-a-project), add the Lean examples to this file in order. They need no imports. Start by asking Lean to calculate the sum of the list with entries zero, two and zero.
 
 ```lean
 #eval [0, 2, 0].sum
@@ -81,10 +81,10 @@ The command `def` gives a name to a value. The type `Nat → Nat` specifies the 
 
 Now compare the function with our implication.
 
-| Function | Input | Result |
-| --- | --- | --- |
+| Function             | Input     | Result           |
+| -------------------- | --------- | ---------------- |
 | `addOne : Nat → Nat` | `4 : Nat` | `addOne 4 : Nat` |
-| `hPQ : P → Q` | `hP : P` | `hPQ hP : Q` |
+| `hPQ : P → Q`        | `hP : P`  | `hPQ hP : Q`     |
 
 A declaration `P : Prop` introduces a proposition without assuming it holds. A declaration `hP : P` gives us a proof of it. Lean treats a proposition as the type of its proofs. Thus the input to `hPQ` is a **proof** of `P`, and its output is a proof of `Q`. This is the [propositions-as-types interpretation](https://lean-lang.org/theorem_proving_in_lean4/Propositions-and-Proofs/).
 
@@ -175,11 +175,10 @@ We proceed by induction on the list. The empty list has sum zero, and it has no 
 We used the induction hypothesis twice, once in each direction. For propositions `P` and `Q` and a proof `e : P ↔ Q`, the expression `e.mp : P → Q` gives the forward direction and `e.mpr : Q → P` gives the reverse direction. To choose a direction, look at which conclusion you need.
 
 ## 3. Prove the equivalence by induction
-{: #complete-proof}
 
 ### Find the arithmetic in the library
 
-The ordinary proof uses two facts about addition. We need a rule for the sum of a nonempty list and a characterization of when a sum of two natural numbers is zero. Here are the names of the two lemmas. We will [practice finding lemmas](#finding-lemmas) shortly.
+The ordinary proof uses two facts about addition. We need a rule for the sum of a nonempty list and a characterization of when a sum of two natural numbers is zero. Here are the names of the two lemmas. We will [practice finding lemmas](#4-find-a-lemma-from-the-goal) shortly.
 
 ```lean
 #check List.sum_cons
@@ -296,12 +295,12 @@ The lemma `List.mem_cons` says that `x ∈ (a :: xs) ↔ (x = a ∨ x ∈ xs)`, 
 
 **Tail case.** We have `hxs : x ∈ xs`. Since `hs` is about the sum of the tail, we can now use `ih`. Read the term in `exact ih.mp hs x hxs` one application at a time.
 
-| Expression | What it proves |
-| --- | --- |
-| `ih.mp` | `xs.sum = 0 → AllZero xs` |
-| `ih.mp hs` | `AllZero xs` |
-| `ih.mp hs x` | `x ∈ xs → x = 0` |
-| `ih.mp hs x hxs` | `x = 0` |
+| Expression       | What it proves            |
+| ---------------- | ------------------------- |
+| `ih.mp`          | `xs.sum = 0 → AllZero xs` |
+| `ih.mp hs`       | `AllZero xs`              |
+| `ih.mp hs x`     | `x ∈ xs → x = 0`          |
+| `ih.mp hs x hxs` | `x = 0`                   |
 
 This is the same operation as `hPQ hP` in our first proof. The result of each application tells us which argument to supply next.
 
@@ -341,7 +340,6 @@ hx : x ∈ xs
 All that remains is the fact that an entry of the tail belongs to the whole list. This is a good place to let Lean suggest a lemma.
 
 ## 4. Find a lemma from the goal
-{: #finding-lemmas}
 
 ### Ask Lean for a proof
 
@@ -379,7 +377,6 @@ Why does the last proof work without `unfold`? The library conclusion uses `∀ 
 There is also a small difference in how we use the two theorems. Our theorem declares `(xs : List Nat)`, so we supply `xs` explicitly. The library theorem declares `{xs : List Nat}`, so Lean infers it from the goal.
 
 ## 5. Decide when to compute, rewrite or simplify
-{: #equality}
 
 ### Two equalities that look equally easy
 
@@ -450,8 +447,8 @@ Try `simp? [h]` in the second proof. Here it suggests `simp only [List.sum_cons,
 
 A counterexample to `AllZero xs` is a natural number `x` that belongs to `xs` and is nonzero. Compare the two bounded quantifiers.
 
-| Statement | Expanded form |
-| --- | --- |
+| Statement         | Expanded form                 |
+| ----------------- | ----------------------------- |
 | `∀ x ∈ xs, x = 0` | `∀ (x : Nat), x ∈ xs → x = 0` |
 | `∃ x ∈ xs, x ≠ 0` | `∃ (x : Nat), x ∈ xs ∧ x ≠ 0` |
 
@@ -499,10 +496,9 @@ theorem sum_eq_zero_of_no_nonzero_entry (xs : List Nat)
 
 In the induction proof `rcases` used a disjunction we already had. Here `by_cases` lets us choose the proposition on which to split. Equality of natural numbers is decidable. In the first branch `hzero` proves `x = 0`. In the second it proves `x ≠ 0`, so `⟨x, hx, hzero⟩` contradicts `hnone`. From a proof of `False`, the elimination rule `False.elim` gives a proof of any proposition, here `x = 0`.
 
-We have shown how to use a nonzero entry to rule out a zero sum. Does a nonzero sum guarantee that such an entry exists? We will prove this converse in the [Mathlib section](#mathlib).
+We have shown how to use a nonzero entry to rule out a zero sum. Does a nonzero sum guarantee that such an entry exists? We will prove this converse in the [Mathlib section](#8-use-mathlib-in-a-project).
 
 ## 7. Practice on three new goals
-{: #practice}
 
 Try each problem in `ZeroSum.lean`. Copy the exercise block, replace `sorry` with your proof, then open the solution to compare. Lean temporarily accepts `sorry` with a warning, so it is useful when you want to work on one goal at a time. A proof containing `sorry` is incomplete. Check that the warnings are gone when you finish.
 
@@ -590,7 +586,6 @@ On the empty list both sides compute to zero. In the second case `rw [total]` ex
 </details>
 
 ## 8. Use Mathlib in a project
-{: #mathlib}
 
 [**Mathlib**](https://leanprover-community.github.io/mathlib4_docs/) is a library of formalized mathematics and tactics. It gives us another way to answer our opening question. An entry of a list of natural numbers is at most the sum, and Mathlib already contains the lemma that proves this bound.
 
@@ -678,41 +673,40 @@ example (P Q : Prop) (h : P ∧ Q) : Q ∧ P := by
 The last example proves the same implication we worked through just before the induction. Compare `aesop` with the direct proof `exact ⟨h.2, h.1⟩`. The latter tells us at a glance which components have changed places.
 
 ## 9. Quick reference
-{: #reference}
 
 ### Choose the next step
 
 Read the goal to the right of `⊢`. Look for a hypothesis with that conclusion. If none fits, inspect the outermost connective of the goal, then the hypotheses whose contents you have yet to use.
 
-| What you see | What to try |
-| --- | --- |
-| A proof `h` of the whole goal | `exact h` |
-| A lemma `h` whose conclusion matches the goal | `apply h` and prove the premises |
-| Part of a proof, with one piece missing | `refine` with a hole `?_` |
-| A goal `P → Q` or `¬ P` | `intro h` to assume `P` |
-| A goal `∀ x, …` | `intro x` |
-| A goal `P ∧ Q` or `P ↔ Q` | `constructor` and a bullet `·` for each part |
-| A hypothesis `h : P ∧ Q` | `obtain ⟨hp, hq⟩ := h`, or use `h.1` and `h.2` |
-| A hypothesis `h : P ↔ Q` | `h.mp` goes forward and `h.mpr` goes backward |
-| A goal `P ∨ Q` | `left` to prove `P` or `right` to prove `Q` |
-| A hypothesis `h : P ∨ Q` | `rcases h with hp | hq` and handle both cases |
-| A goal `∃ x, …` with witness `a` | `refine ⟨a, ?_⟩` |
-| An existential hypothesis `h` | `obtain ⟨x, hx⟩ := h` |
-| A useful intermediate claim | `have` to name it and supply its proof |
-| A list `xs` | `cases xs` to distinguish its shapes, `induction xs` if you need the result for the tail |
-| A hidden definition | `unfold AllZero` or `change` to a definitionally equal expression |
-| An equality `h` | `rw [h]`, `rw [← h]`, or `rw [h] at hx` |
-| A routine simplification | `simp`, `simp [h]`, or `simp?` to inspect the rules used |
-| A missing lemma | `exact?` for a complete proof or `apply?` for suggestions |
+| What you see                                  | What to try                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A proof `h` of the whole goal                 | `exact h`                                                                                |
+| A lemma `h` whose conclusion matches the goal | `apply h` and prove the premises                                                         |
+| Part of a proof, with one piece missing       | `refine` with a hole `?_`                                                                |
+| A goal `P → Q` or `¬ P`                       | `intro h` to assume `P`                                                                  |
+| A goal `∀ x, …`                               | `intro x`                                                                                |
+| A goal `P ∧ Q` or `P ↔ Q`                     | `constructor` and a bullet `·` for each part                                             |
+| A hypothesis `h : P ∧ Q`                      | `obtain ⟨hp, hq⟩ := h`, or use `h.1` and `h.2`                                           |
+| A hypothesis `h : P ↔ Q`                      | `h.mp` goes forward and `h.mpr` goes backward                                            |
+| A goal `P ∨ Q`                                | `left` to prove `P` or `right` to prove `Q`                                              |
+| A hypothesis `h : P ∨ Q`                      | `rcases h with hp                                                                        | hq` and handle both cases |
+| A goal `∃ x, …` with witness `a`              | `refine ⟨a, ?_⟩`                                                                         |
+| An existential hypothesis `h`                 | `obtain ⟨x, hx⟩ := h`                                                                    |
+| A useful intermediate claim                   | `have` to name it and supply its proof                                                   |
+| A list `xs`                                   | `cases xs` to distinguish its shapes, `induction xs` if you need the result for the tail |
+| A hidden definition                           | `unfold AllZero` or `change` to a definitionally equal expression                        |
+| An equality `h`                               | `rw [h]`, `rw [← h]`, or `rw [h] at hx`                                                  |
+| A routine simplification                      | `simp`, `simp [h]`, or `simp?` to inspect the rules used                                 |
+| A missing lemma                               | `exact?` for a complete proof or `apply?` for suggestions                                |
 
 ### Inspect a declaration
 
-| Question | Command |
-| --- | --- |
-| What is the type of this declaration? | `#check List.sum_cons` |
-| What is its definition? | `#print AllZero` |
-| What does this expression evaluate to? | `#eval [0, 2, 0].sum` |
-| Which instance supplies addition on natural numbers? | `#synth Add Nat` |
+| Question                                             | Command                |
+| ---------------------------------------------------- | ---------------------- |
+| What is the type of this declaration?                | `#check List.sum_cons` |
+| What is its definition?                              | `#print AllZero`       |
+| What does this expression evaluate to?               | `#eval [0, 2, 0].sum`  |
+| Which instance supplies addition on natural numbers? | `#synth Add Nat`       |
 
 To use a short name for just one command, write `open List in` on the line before `#check sum_cons`. This brings the names in the `List` namespace into scope for that command. An `import` loads a module, while `open` lets you omit a namespace prefix on names already available.
 
@@ -720,26 +714,26 @@ To use a short name for just one command, write `open List in` on the line befor
 
 Start with the first error. Put the cursor just before the failing tactic and read the goal again. Later messages may disappear once you fix that step.
 
-| Message or symptom | What to check |
-| --- | --- |
-| Type mismatch | Compare the actual and expected types. Is an argument missing? Do you need `.mp` or `.mpr`? |
-| Rewrite failed | Look for the left side of the rule in the goal. Check the direction and whether the expression occurs in a hypothesis instead. |
-| Unsolved goals | Inspect every remaining goal. After `constructor` or `rcases`, check the bullets and indentation. |
-| No goals to be solved | The previous tactic already finished the goal. Remove the redundant step. |
-| Unknown identifier | Check spelling, namespace, imports and whether the name is local to another branch. |
-| Failed to synthesize an instance | Check which type Lean inferred for the operation. Try an explicit type annotation, as in `(3 / 4 : ℚ)`. |
+| Message or symptom               | What to check                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Type mismatch                    | Compare the actual and expected types. Is an argument missing? Do you need `.mp` or `.mpr`?                                    |
+| Rewrite failed                   | Look for the left side of the rule in the goal. Check the direction and whether the expression occurs in a hypothesis instead. |
+| Unsolved goals                   | Inspect every remaining goal. After `constructor` or `rcases`, check the bullets and indentation.                              |
+| No goals to be solved            | The previous tactic already finished the goal. Remove the redundant step.                                                      |
+| Unknown identifier               | Check spelling, namespace, imports and whether the name is local to another branch.                                            |
+| Failed to synthesize an instance | Check which type Lean inferred for the operation. Try an explicit type annotation, as in `(3 / 4 : ℚ)`.                        |
 
 ### Enter symbols in VS Code
 
 Type an abbreviation followed by a space. The extension maintains a [full list of abbreviations](https://github.com/leanprover/vscode-lean4/blob/master/lean4-unicode-input/src/abbreviations.json).
 
-| Symbols | Abbreviations in the same order |
-| --- | --- |
-| `→` `←` `↔` | `\to` `\leftarrow` `\iff` |
-| `∀` `∃` `∈` | `\forall` `\exists` `\in` |
-| `∧` `∨` `¬` `≠` | `\and` `\or` `\not` `\ne` |
-| `⟨` `⟩` `·` | `\langle` `\rangle` `\cdot` |
-| `≤` `≥` `α` | `\le` `\ge` `\alpha` |
-| `ℕ` `ℤ` `ℚ` `ℝ` | `\N` `\Z` `\Q` `\R` |
+| Symbols         | Abbreviations in the same order |
+| --------------- | ------------------------------- |
+| `→` `←` `↔`     | `\to` `\leftarrow` `\iff`       |
+| `∀` `∃` `∈`     | `\forall` `\exists` `\in`       |
+| `∧` `∨` `¬` `≠` | `\and` `\or` `\not` `\ne`       |
+| `⟨` `⟩` `·`     | `\langle` `\rangle` `\cdot`     |
+| `≤` `≥` `α`     | `\le` `\ge` `\alpha`            |
+| `ℕ` `ℤ` `ℚ` `ℝ` | `\N` `\Z` `\Q` `\R`             |
 
 For the precise behavior of an individual tactic, consult the [Lean tactic reference](https://lean-lang.org/doc/reference/latest/Tactic-Proofs/Tactic-Reference/). For more practice, [Theorem Proving in Lean 4](https://lean-lang.org/theorem_proving_in_lean4/Quantifiers-and-Equality/) develops the logic of quantifiers and equality, and [Mathematics in Lean](https://leanprover-community.github.io/mathematics_in_lean/C02_Basics.html) works through algebra and inequalities in Mathlib.
