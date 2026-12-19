@@ -519,7 +519,7 @@ And hid his face amid a crowd of stars.
 
 <br />WHO dreamed that beauty passes like a dream?
 
-谁曾梦见，美如梦而逝？
+谁曾梦见，美如梦一般逝去？
 
 For these red lips, with all their mournful pride,
 
@@ -531,11 +531,11 @@ Mournful that no new wonder may betide,
 
 Troy passed away in one high funeral gleam,
 
-特洛伊城毁于自掘坟墓的一瞥，
+一瞥之间，特洛伊城已化作冲天的葬火，
 
 And Usna's children died.
 
-[乌什纳的孩子们](https://www.britannica.com/topic/The-Tragic-Death-of-the-Sons-of-Usnech)也已折夭。
+[乌什纳的孩子们](https://www.britannica.com/topic/The-Tragic-Death-of-the-Sons-of-Usnech)也均已折夭。
 
 <br />We and the labouring world are passing by:
 
